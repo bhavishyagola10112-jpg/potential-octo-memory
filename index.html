@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget Planner</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    body {
+        margin: 0;
+        padding: 0;
+        font-family: "Poppins", sans-serif;
+        background: #0f0f0f;
+        color: white;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        transition: 0.3s;
+    }
+
+    .container {
+        width: 92%;
+        max-width: 450px;
+        background: #1a1a1a;
+        padding: 25px;
+        border-radius: 20px;
+        text-align: center;
+        box-shadow: 0 0 20px rgba(255,255,255,0.15);
+    }
+
+    input, select, button {
+        width: 100%;
+        padding: 12px;
+        margin: 8px 0;
+        border-radius: 10px;
+        border: none;
+        font-size: 15px;
+    }
+
+    input, select {
+        background: #333;
+        color: white;
+    }
+
+    button {
+        cursor: pointer;
+        background: linear-gradient(45deg, #0ff, #0f0, #f0f, #f00);
+        color: black;
+        font-weight: bold;
+        transition: 0.2s;
+    }
+
+    button:hover { transform: scale(1.05); }
+
+    button i { margin-right: 8px; }
+
+    #resultBox {
+        margin-top: 15px;
+        padding: 15px;
+        display: none;
+        background: #222;
+        border-radius: 12px;
+        white-space: pre-line;
+        color: white;
+    }
+
+    .light #resultBox {
+        background: white !important;
+        color: black !important;
+    }
+
+    canvas {
+        margin-top: 20px;
+        background: white;
+        border-radius: 12px;
+        padding: 10px;
+        display: none;
+    }
+
+    .footer {
+        margin-top: 20px;
+        font-size: 14px;
+        font-weight: bold;
+        background: linear-gradient(90deg, red, yellow, lime, cyan, magenta, orange);
+        -webkit-background-clip: text;
+        color: transparent;
+        white-space: nowrap;
+        overflow: hidden;
+        animation: slide 4s linear infinite;
+    }
+
+    @keyframes slide {
+        0% { transform: translateX(100%); }
+        100% { transform: translateX(-100%); }
+    }
+
+    .light {
+        background: #f4f4f4 !important;
+        color: black !important;
+    }
+
+    .light input, .light select {
+        background: #ddd;
+        color: black;
+    }
+
+    .light .container {
+        background: white;
+        box-shadow: 0 0 20px rgba(0,0,0,0.3);
+    }
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <input type="number" id="income" placeholder="Monthly Income (₹)">
+
+    <select id="category">
+        <option value="Food">Food</option>
+        <option value="Transport">Transport</option>
+        <option value="Shopping">Shopping</option>
+        <option value="Bills">Bills</option>
+        <option value="Other">Other</option>
+    </select>
+
+    <input type="text" id="customCategory" placeholder="Enter Custom Category" style="display:none;">
+    
+    <input type="number" id="amount" placeholder="Amount (₹)">
+
+    <button onclick="addExpense()"><i class="fa-solid fa-plus"></i> Add Expense</button>
+    <button onclick="sample()"><i class="fa-solid fa-wand-magic-sparkles"></i> Sample</button>
+
+    <div id="resultBox">
+        <p id="result"></p>
+    </div>
+
+    <canvas id="pieChart"></canvas>
+
+    <button onclick="toggleMode()"><i class="fa-solid fa-moon"></i> Toggle Dark/Light Mode</button>
+
+    <div class="footer">
+        If there is any fault in any tool please let us know
+    </div>
+
+</div>
+
+<script>
+let expenses = [];
+let chartInstance = null;
+
+document.getElementById("category").addEventListener("change", function () {
+    document.getElementById("customCategory").style.display =
+        this.value === "Other" ? "block" : "none";
+});
+
+function sample() {
+    document.getElementById("income").value = 20000;
+
+    expenses = [
+        { category: "Food", amount: 3000 },
+        { category: "Transport", amount: 1000 },
+        { category: "Bills", amount: 2500 },
+        { category: "Shopping", amount: 4000 }
+    ];
+
+    showResult();
+    drawChart();
+}
+
+function addExpense() {
+    let income = parseFloat(document.getElementById("income").value);
+    let category = document.getElementById("category").value;
+    let customCat = document.getElementById("customCategory").value;
+    let amount = parseFloat(document.getElementById("amount").value);
+
+    if (!income) {
+        alert("Enter income first!");
+        return;
+    }
+    if (!amount) {
+        alert("Enter amount!");
+        return;
+    }
+
+    if (category === "Other") {
+        if (!customCat) {
+            alert("Enter custom category!");
+            return;
+        }
+        category = customCat;
+    }
+
+    expenses.push({ category, amount });
+
+    document.getElementById("amount").value = "";
+    document.getElementById("customCategory").value = "";
+
+    showResult();
+    drawChart();
+}
+
+function showResult() {
+    let income = parseFloat(document.getElementById("income").value) || 0;
+
+    let total = expenses.reduce((sum, x) => sum + x.amount, 0);
+    let remaining = income - total;
+
+    let list = "";
+    expenses.forEach(e => {
+        list += `${e.category}: ₹${e.amount}\n`;
+    });
+
+    let text =
+`BUDGET SUMMARY
+-----------------------
+Income: ₹${income}
+Expenses:
+${list}
+-----------------------
+Total Expenses: ₹${total}
+Remaining Balance: ₹${remaining}`;
+
+    document.getElementById("result").innerText = text;
+    document.getElementById("resultBox").style.display = "block";
+}
+
+function drawChart() {
+    if (chartInstance) chartInstance.destroy();
+
+    let categories = {};
+    expenses.forEach(e => {
+        if (!categories[e.category]) categories[e.category] = 0;
+        categories[e.category] += e.amount;
+    });
+
+    let labels = Object.keys(categories);
+    let values = Object.values(categories);
+
+    let ctx = document.getElementById("pieChart").getContext("2d");
+    document.getElementById("pieChart").style.display = "block";
+
+    chartInstance = new Chart(ctx, {
+        type: "pie",
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values,
+            }]
+        }
+    });
+}
+
+function toggleMode() {
+    document.body.classList.toggle("light");
+}
+</script>
+
+</body>
+</html>
